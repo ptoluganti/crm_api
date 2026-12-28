@@ -44,6 +44,22 @@ class BooksRouterTests(unittest.TestCase):
         response = self.client.get("/books")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [{**self.row, "published_date": "2020-01-02"}])
+        self.assertEqual(self.cursor.execute.call_args.args[1], (20, 0))
+
+    def test_list_books_paginates_results(self):
+        self.cursor.execute.return_value.fetchall.return_value = [self.row]
+
+        response = self.client.get("/books?page=3&page_size=10")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.cursor.execute.call_args.args[1], (10, 20))
+
+    def test_list_books_rejects_invalid_pagination(self):
+        for query in ("page=0", "page_size=0", "page_size=101", "page=invalid"):
+            with self.subTest(query=query):
+                response = self.client.get(f"/books?{query}")
+                self.assertEqual(response.status_code, 422)
+        self.cursor.execute.assert_not_called()
 
     def test_get_replace_and_delete_book(self):
         self.cursor.execute.return_value.fetchone.return_value = self.row

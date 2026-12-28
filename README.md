@@ -47,7 +47,8 @@ database errors. The database connection attempt has a three-second timeout.
 
 ## Books API
 
-- `GET /books` lists books.
+- `GET /books?page=1&page_size=20` lists books using page-based pagination.
+  `page` defaults to 1 and `page_size` defaults to 20, with a maximum of 100.
 - `POST /books` creates a book.
 - `GET /books/{id}` retrieves a book.
 - `PUT /books/{id}` replaces a book.
@@ -57,3 +58,14 @@ For create and replace, send JSON containing `title` and `author`; `isbn` and
 `published_date` (ISO date, `YYYY-MM-DD`) are optional. A replace request clears
 optional fields that are omitted. Missing books return 404. Interactive API
 documentation is available at `/docs`.
+
+## HTTP smoke test
+
+With the application running, test health, readiness, and the books CRUD
+endpoints:
+
+```bash
+BASE_URL=http://127.0.0.1:8000 ./scripts/http_smoke_test.sh
+```
+
+`BASE_URL` defaults to `http://127.0.0.1:8000` when omitted.

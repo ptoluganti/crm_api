@@ -9,6 +9,5 @@ class BookInput(BaseModel):
     isbn: str | None = None
     published_date: date | None = None
 
-
 class Book(BookInput):
     id: int
