@@ -1,2 +1,5 @@
-fastapi[standard]
+fastapi[standard]>=0.121.0
 uvicorn[standard]
+pandas
+hypercorn[standard]
+psycopg[binary]
