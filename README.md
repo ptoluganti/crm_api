@@ -6,6 +6,11 @@
 dependencies. The connection is closed after the request; successful operations
 are committed and failed operations are rolled back.
 
+On startup, the app executes `app/schema/books.sql` to create the `books` table if it
+does not exist. The database user must have permission to create tables; startup
+fails if the database is unavailable or schema initialization fails. Existing
+tables are not modified, so subsequent schema changes require a migration.
+
 Copy `.env.example` to `.env` and set `POSTGRES_DB`, `POSTGRES_USER`, and
 `POSTGRES_PASSWORD`. The local `.env` is ignored by Git and excluded from the
 Docker build. Docker Compose passes these settings to the app and uses `db` as
@@ -32,3 +37,23 @@ Database = Annotated[psycopg.Connection, Depends(get_db, scope="function")]
 
 Add a parameter annotated as `Database` to a route to obtain a connection.
 Function scope ensures that commit failures occur before the response is sent.
+
+## Health and readiness
+
+`GET /healthz/` and `GET /healthz/ready` check PostgreSQL connectivity. They
+return `{"status": "ok", "database": "connected"}` with HTTP 200 on success,
+or `{"status": "unavailable", "database": "unavailable"}` with HTTP 503 on
+database errors. The database connection attempt has a three-second timeout.
+
+## Books API
+
+- `GET /books` lists books.
+- `POST /books` creates a book.
+- `GET /books/{id}` retrieves a book.
+- `PUT /books/{id}` replaces a book.
+- `DELETE /books/{id}` deletes a book.
+
+For create and replace, send JSON containing `title` and `author`; `isbn` and
+`published_date` (ISO date, `YYYY-MM-DD`) are optional. A replace request clears
+optional fields that are omitted. Missing books return 404. Interactive API
+documentation is available at `/docs`.

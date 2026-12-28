@@ -1,0 +1,75 @@
+from typing import Annotated
+
+import psycopg
+from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
+from psycopg.rows import dict_row
+
+from app.database import get_db
+from app.models.books import Book, BookInput
+
+router = APIRouter(prefix="/books", tags=["Books"])
+
+Database = Annotated[psycopg.Connection, Depends(get_db, scope="function")]
+BookId = Annotated[int, Path(ge=1, le=9223372036854775807)]
+
+
+@router.get("", response_model=list[Book])
+def list_books(db: Database) -> list[Book]:
+    with db.cursor(row_factory=dict_row) as cursor:
+        rows = cursor.execute(
+            "SELECT id, title, author, isbn, published_date FROM books ORDER BY id"
+        ).fetchall()
+    return [Book.model_validate(row) for row in rows]
+
+
+@router.post("", response_model=Book, status_code=status.HTTP_201_CREATED)
+def create_book(book: BookInput, db: Database) -> Book:
+    with db.cursor(row_factory=dict_row) as cursor:
+        row = cursor.execute(
+            """
+            INSERT INTO books (title, author, isbn, published_date)
+            VALUES (%s, %s, %s, %s)
+            RETURNING id, title, author, isbn, published_date
+            """,
+            (book.title, book.author, book.isbn, book.published_date),
+        ).fetchone()
+    return Book.model_validate(row)
+
+
+@router.get("/{book_id}", response_model=Book)
+def get_book(book_id: BookId, db: Database) -> Book:
+    with db.cursor(row_factory=dict_row) as cursor:
+        row = cursor.execute(
+            "SELECT id, title, author, isbn, published_date FROM books WHERE id = %s",
+            (book_id,),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Book not found")
+    return Book.model_validate(row)
+
+
+@router.put("/{book_id}", response_model=Book)
+def update_book(book_id: BookId, book: BookInput, db: Database) -> Book:
+    with db.cursor(row_factory=dict_row) as cursor:
+        row = cursor.execute(
+            """
+            UPDATE books SET title = %s, author = %s, isbn = %s, published_date = %s
+            WHERE id = %s
+            RETURNING id, title, author, isbn, published_date
+            """,
+            (book.title, book.author, book.isbn, book.published_date, book_id),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Book not found")
+    return Book.model_validate(row)
+
+
+@router.delete("/{book_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_book(book_id: BookId, db: Database) -> Response:
+    with db.cursor() as cursor:
+        row = cursor.execute(
+            "DELETE FROM books WHERE id = %s RETURNING id", (book_id,)
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Book not found")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
