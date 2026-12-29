@@ -34,7 +34,7 @@ class BooksRouterTests(unittest.TestCase):
             "/books", json={"title": "A book", "author": "An author", "published_date": "2020-01-02"}
         )
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.json(), {**self.row, "published_date": "2020-01-02"})
+        self.assertEqual(response.json()["data"], {**self.row, "published_date": "2020-01-02"})
         self.assertEqual(
             self.cursor.execute.call_args.args[1],
             ("A book", "An author", None, date(2020, 1, 2)),
@@ -43,7 +43,7 @@ class BooksRouterTests(unittest.TestCase):
         self.cursor.execute.return_value.fetchall.return_value = [self.row]
         response = self.client.get("/books")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), [{**self.row, "published_date": "2020-01-02"}])
+        self.assertEqual(response.json()["data"], [{**self.row, "published_date": "2020-01-02"}])
         self.assertEqual(self.cursor.execute.call_args.args[1], (20, 0))
 
     def test_list_books_paginates_results(self):
@@ -63,15 +63,16 @@ class BooksRouterTests(unittest.TestCase):
 
     def test_get_replace_and_delete_book(self):
         self.cursor.execute.return_value.fetchone.return_value = self.row
-        self.assertEqual(self.client.get("/books/1").json()["title"], "A book")
+        self.assertEqual(self.client.get("/books/1").json()["data"]["title"], "A book")
 
         response = self.client.put("/books/1", json={"title": "New", "author": "Writer"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.cursor.execute.call_args.args[1], ("New", "Writer", None, None, 1))
 
         response = self.client.delete("/books/1")
-        self.assertEqual(response.status_code, 204)
-        self.assertEqual(response.content, b"")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["data"], None)
+        self.assertIsNone(response.json()["error"])
 
     def test_missing_books_return_404(self):
         self.cursor.execute.return_value.fetchone.return_value = None

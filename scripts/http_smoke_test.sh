@@ -96,7 +96,7 @@ request 200 PUT "/books/$book_id" \
 grep -q "\"title\":\"$marker-updated\"" "$response_file" \
     || fail "PUT /books/$book_id did not apply the update"
 
-request 204 DELETE "/books/$book_id"
+request 200 DELETE "/books/$book_id"
 book_id=""
 
 log "HTTP smoke test passed in $(($(date +%s) - start_time))s: $base_url"

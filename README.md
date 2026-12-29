@@ -38,12 +38,36 @@ Database = Annotated[psycopg.Connection, Depends(get_db, scope="function")]
 Add a parameter annotated as `Database` to a route to obtain a connection.
 Function scope ensures that commit failures occur before the response is sent.
 
+## Response format and request IDs
+
+Every response, including validation errors (422), HTTP errors such as 404 and
+405, and unhandled errors (500), uses the same JSON envelope:
+
+```json
+{
+  "correlation_id": "client-trace-1",
+  "invocation_id": "0a36f1af-829c-4766-9096-3b4b21f04fa9",
+  "endpoint": "/books/1",
+  "method": "GET",
+  "data": {"id": 1, "title": "A book", "author": "An author", "isbn": null, "published_date": null},
+  "error": null
+}
+```
+
+On errors `data` is null (except for health checks) and `error` contains a
+`message` plus optional `details` (for 422, the list of validation errors).
+
+`X-Correlation-ID` is taken from the request header when present and valid (1–128
+characters of letters, digits, `.`, `_`, `:` or `-`); otherwise a UUID is
+generated. A new UUID `X-Invocation-ID` is generated for every request. Both IDs
+are returned as response headers.
+
 ## Health and readiness
 
 `GET /healthz/` and `GET /healthz/ready` check PostgreSQL connectivity. They
-return `{"status": "ok", "database": "connected"}` with HTTP 200 on success,
-or `{"status": "unavailable", "database": "unavailable"}` with HTTP 503 on
-database errors. The database connection attempt has a three-second timeout.
+return `data: {"status": "ok", "database": "connected"}` with HTTP 200 on
+success, or `data: {"status": "unavailable", "database": "unavailable"}` and an
+`error` with HTTP 503 on database errors. The database connection attempt has a three-second timeout.
 
 ## Books API
 
@@ -52,7 +76,7 @@ database errors. The database connection attempt has a three-second timeout.
 - `POST /books` creates a book.
 - `GET /books/{id}` retrieves a book.
 - `PUT /books/{id}` replaces a book.
-- `DELETE /books/{id}` deletes a book.
+- `DELETE /books/{id}` deletes a book (HTTP 200 with `data: null`).
 
 For create and replace, send JSON containing `title` and `author`; `isbn` and
 `published_date` (ISO date, `YYYY-MM-DD`) are optional. A replace request clears
