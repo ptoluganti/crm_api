@@ -81,11 +81,17 @@ python scripts/create_token.py alice writer --hours 8
 docker compose exec app python scripts/create_token.py alice reader
 ```
 
+## Version
+
+The application version is read from the `VERSION` file at the repository root.
+It is shown in the OpenAPI docs (`/docs`) and in the health check responses.
+Edit `VERSION` to release a new version.
+
 ## Health and readiness
 
 `GET /healthz/` and `GET /healthz/ready` check PostgreSQL connectivity. They
-return `data: {"status": "ok", "database": "connected"}` with HTTP 200 on
-success, or `data: {"status": "unavailable", "database": "unavailable"}` and an
+return `data: {"status": "ok", "database": "connected", "version": "1.0.1"}` with HTTP 200 on
+success, or `data: {"status": "unavailable", "database": "unavailable", "version": "1.0.1"}` and an
 `error` with HTTP 503 on database errors. The database connection attempt has a three-second timeout.
 
 ## Books API

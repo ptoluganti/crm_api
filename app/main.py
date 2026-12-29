@@ -8,6 +8,7 @@ from app.errors import register_exception_handlers
 from app.middleware import add_request_ids
 from app.routers.books import router as books_router
 from app.routers.healthz import router as healthz_router
+from app.version import VERSION
 
 
 @asynccontextmanager
@@ -18,7 +19,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="My FastAPI Application",
               description="This is a sample FastAPI application",
-              version="1.0.1",
+              version=VERSION,
               lifespan=lifespan)
 
 # The last middleware added runs first, so request IDs exist before authentication.

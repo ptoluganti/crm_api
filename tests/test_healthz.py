@@ -5,6 +5,7 @@ import psycopg
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.version import VERSION
 
 
 class HealthTests(unittest.TestCase):
@@ -17,7 +18,7 @@ class HealthTests(unittest.TestCase):
                 with self.subTest(path=path):
                     response = client.get(path)
                     self.assertEqual(response.status_code, 200)
-                    self.assertEqual(response.json()["data"], {"status": "ok", "database": "connected"})
+                    self.assertEqual(response.json()["data"], {"status": "ok", "database": "connected", "version": VERSION})
         self.assertEqual(connect_db.call_count, 2)
         connect_db.assert_called_with(connect_timeout=3)
         self.assertEqual(connection.execute.call_count, 2)
@@ -33,7 +34,7 @@ class HealthTests(unittest.TestCase):
                     response = client.get(path)
                     self.assertEqual(response.status_code, 503)
                     self.assertEqual(
-                        response.json()["data"], {"status": "unavailable", "database": "unavailable"}
+                        response.json()["data"], {"status": "unavailable", "database": "unavailable", "version": VERSION}
                     )
                     self.assertEqual(response.json()["error"]["message"], "Database unavailable")
 

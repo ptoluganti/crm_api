@@ -5,6 +5,7 @@ from fastapi import APIRouter, Request, Response, status
 
 from app.database import connect_db
 from app.models.responses import ApiResponse, ErrorDetail, api_response
+from app.version import VERSION
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/healthz", tags=["Healthz"])
@@ -19,10 +20,10 @@ def database_status(request: Request, response: Response) -> ApiResponse:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return api_response(
             request,
-            {"status": "unavailable", "database": "unavailable"},
+            {"status": "unavailable", "database": "unavailable", "version": VERSION},
             ErrorDetail(message="Database unavailable"),
         )
-    return api_response(request, {"status": "ok", "database": "connected"})
+    return api_response(request, {"status": "ok", "database": "connected", "version": VERSION})
 
 
 @router.get(
