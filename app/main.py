@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.auth import authenticate
 from app.database import initialize_database
 from app.errors import register_exception_handlers
 from app.middleware import add_request_ids
@@ -20,6 +21,8 @@ app = FastAPI(title="My FastAPI Application",
               version="1.0.1",
               lifespan=lifespan)
 
+# The last middleware added runs first, so request IDs exist before authentication.
+app.middleware("http")(authenticate)
 app.middleware("http")(add_request_ids)
 register_exception_handlers(app)
 

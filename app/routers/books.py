@@ -4,11 +4,17 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from psycopg.rows import dict_row
 
+from app.auth import AUTH_RESPONSES, bearer_scheme
 from app.database import get_db
 from app.models.books import Book, BookInput
 from app.models.responses import ApiResponse, api_response
 
-router = APIRouter(prefix="/books", tags=["Books"])
+router = APIRouter(
+    prefix="/books",
+    tags=["Books"],
+    dependencies=[Depends(bearer_scheme)],
+    responses=AUTH_RESPONSES,
+)
 
 Database = Annotated[psycopg.Connection, Depends(get_db, scope="function")]
 BookId = Annotated[int, Path(ge=1, le=9223372036854775807)]

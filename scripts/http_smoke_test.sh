@@ -4,6 +4,7 @@ set -euo pipefail
 
 base_url=${BASE_URL:-http://127.0.0.1:8000}
 base_url=${base_url%/}
+token=${TOKEN:?Set TOKEN to a writer token: TOKEN=$(python scripts/create_token.py smoke-test writer)}
 response_file=$(mktemp)
 book_id=""
 start_time=$(date +%s)
@@ -30,6 +31,7 @@ cleanup() {
     if [[ -n "$book_id" ]]; then
         log "cleanup: deleting test book id=$book_id"
         if ! curl --silent --show-error --output /dev/null \
+            --header "Authorization: Bearer $token" \
             --request DELETE "$base_url/books/$book_id"; then
             log "cleanup: failed to delete test book id=$book_id" >&2
         fi
@@ -45,6 +47,10 @@ request() {
     local data=${4:-}
     local args=(--silent --show-error --output "$response_file" --write-out "%{http_code}"
         --request "$method")
+
+    if [[ ${AUTH:-yes} == yes ]]; then
+        args+=(--header "Authorization: Bearer $token")
+    fi
 
     if [[ -n "$data" ]]; then
         args+=(--header "Content-Type: application/json" --data "$data")
@@ -75,6 +81,7 @@ grep -q '"database":"connected"' "$response_file" \
     || fail "/healthz/: database is not connected"
 
 request 200 GET /healthz/ready
+AUTH=no request 401 GET "/books?page=1&page_size=20"
 request 200 GET "/books?page=1&page_size=20"
 
 marker="smoke-test-$(date +%s)"

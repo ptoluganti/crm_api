@@ -1,9 +1,11 @@
+import os
 import unittest
 from datetime import date
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
+from app.auth import create_token
 from app.database import get_db
 from app.main import app
 
@@ -19,10 +21,12 @@ class BooksRouterTests(unittest.TestCase):
             "isbn": None,
             "published_date": date(2020, 1, 2),
         }
+        self.enterContext(patch.dict(os.environ, {"JWT_SECRET": "test-secret-0123456789abcdefghijklmnop"}))
+        self.auth = {"Authorization": f"Bearer {create_token('tester', ['writer'])}"}
         app.dependency_overrides[get_db] = lambda: self.db
         self.startup = patch("app.main.initialize_database")
         self.startup.start()
-        self.client = TestClient(app)
+        self.client = TestClient(app, headers=self.auth)
         self.client.__enter__()
         self.addCleanup(self.client.__exit__, None, None, None)
         self.addCleanup(self.startup.stop)
@@ -102,7 +106,7 @@ class BooksRouterTests(unittest.TestCase):
         cursor = connection.cursor.return_value.__enter__.return_value
         cursor.execute.return_value.fetchone.return_value = self.row
         connect_db.return_value.__exit__.side_effect = RuntimeError("commit failed")
-        with TestClient(app, raise_server_exceptions=False) as client:
+        with TestClient(app, headers=self.auth, raise_server_exceptions=False) as client:
             response = client.post("/books", json={"title": "A book", "author": "An author"})
         self.assertEqual(response.status_code, 500)
 

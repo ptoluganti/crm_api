@@ -4,3 +4,4 @@ gunicorn
 pandas
 hypercorn[standard]
 psycopg[binary]
+PyJWT

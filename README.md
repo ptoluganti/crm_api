@@ -11,8 +11,8 @@ does not exist. The database user must have permission to create tables; startup
 fails if the database is unavailable or schema initialization fails. Existing
 tables are not modified, so subsequent schema changes require a migration.
 
-Copy `.env.example` to `.env` and set `POSTGRES_DB`, `POSTGRES_USER`, and
-`POSTGRES_PASSWORD`. The local `.env` is ignored by Git and excluded from the
+Copy `.env.example` to `.env` and set `POSTGRES_DB`, `POSTGRES_USER`,
+`POSTGRES_PASSWORD`, and `JWT_SECRET`. The local `.env` is ignored by Git and excluded from the
 Docker build. Docker Compose passes these settings to the app and uses `db` as
 the host. For a locally run app, export the variables from `.env` into its
 environment; `POSTGRES_HOST` defaults to `localhost` and `POSTGRES_PORT`
@@ -62,6 +62,25 @@ characters of letters, digits, `.`, `_`, `:` or `-`); otherwise a UUID is
 generated. A new UUID `X-Invocation-ID` is generated for every request. Both IDs
 are returned as response headers.
 
+## Authentication and authorization
+
+All endpoints except `/healthz/`, `/healthz/ready`, `/docs`, `/redoc` and
+`/openapi.json` require `Authorization: Bearer <token>`. Tokens are HS256 JWTs
+signed with `JWT_SECRET` (set it in `.env`; use at least 32 random characters)
+and must contain `sub`, `exp` and a `roles` list:
+
+- `reader` may call `GET` endpoints.
+- `writer` may call every endpoint.
+
+A missing, invalid or expired token returns 401; a token without the needed role
+returns 403. Create a token with:
+
+```bash
+python scripts/create_token.py alice writer --hours 8
+# or inside the running container:
+docker compose exec app python scripts/create_token.py alice reader
+```
+
 ## Health and readiness
 
 `GET /healthz/` and `GET /healthz/ready` check PostgreSQL connectivity. They
@@ -85,11 +104,12 @@ documentation is available at `/docs`.
 
 ## HTTP smoke test
 
-With the application running, test health, readiness, and the books CRUD
-endpoints:
+With the application running, test health, readiness, authentication, and the
+books CRUD endpoints. `TOKEN` must be a `writer` token:
 
 ```bash
-BASE_URL=http://127.0.0.1:8000 ./scripts/http_smoke_test.sh
+TOKEN=$(docker compose exec -T app python scripts/create_token.py smoke-test writer) \
+  BASE_URL=http://127.0.0.1:8000 bash scripts/http_smoke_test.sh
 ```
 
 `BASE_URL` defaults to `http://127.0.0.1:8000` when omitted.
