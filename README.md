@@ -73,7 +73,8 @@ and must contain `sub`, `exp` and a `roles` list:
 - `writer` may call every endpoint.
 
 A missing, invalid or expired token returns 401; a token without the needed role
-returns 403. Create a token with:
+returns 403. Create a token with the command below; `JWT_SECRET` is read from the
+environment or, if not set there, from `.env`:
 
 ```bash
 python scripts/create_token.py alice writer --hours 8
