@@ -11,7 +11,7 @@ from app.main import app
 ENVELOPE_KEYS = {"correlation_id", "invocation_id", "endpoint", "method", "data", "error"}
 
 
-class RequestContextTests(unittest.TestCase):
+class MiddlewareTests(unittest.TestCase):
     def setUp(self):
         self.db = MagicMock()
         self.cursor = self.db.cursor.return_value.__enter__.return_value

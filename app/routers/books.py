@@ -1,13 +1,12 @@
 from typing import Annotated
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from psycopg.rows import dict_row
 
 from app.database import get_db
 from app.models.books import Book, BookInput
-from app.models.responses import ApiResponse, success
-from app.request_context import Context
+from app.models.responses import ApiResponse, api_response
 
 router = APIRouter(prefix="/books", tags=["Books"])
 
@@ -18,7 +17,7 @@ BookId = Annotated[int, Path(ge=1, le=9223372036854775807)]
 @router.get("", response_model=ApiResponse[list[Book]])
 def list_books(
     db: Database,
-    context: Context,
+    request: Request,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> ApiResponse:
@@ -33,11 +32,11 @@ def list_books(
             """,
             (page_size, offset),
         ).fetchall()
-    return success(context, [Book.model_validate(row) for row in rows])
+    return api_response(request, [Book.model_validate(row) for row in rows])
 
 
 @router.post("", response_model=ApiResponse[Book], status_code=status.HTTP_201_CREATED)
-def create_book(book: BookInput, db: Database, context: Context) -> ApiResponse:
+def create_book(book: BookInput, db: Database, request: Request) -> ApiResponse:
     with db.cursor(row_factory=dict_row) as cursor:
         row = cursor.execute(
             """
@@ -47,11 +46,11 @@ def create_book(book: BookInput, db: Database, context: Context) -> ApiResponse:
             """,
             (book.title, book.author, book.isbn, book.published_date),
         ).fetchone()
-    return success(context, Book.model_validate(row))
+    return api_response(request, Book.model_validate(row))
 
 
 @router.get("/{book_id}", response_model=ApiResponse[Book])
-def get_book(book_id: BookId, db: Database, context: Context) -> ApiResponse:
+def get_book(book_id: BookId, db: Database, request: Request) -> ApiResponse:
     with db.cursor(row_factory=dict_row) as cursor:
         row = cursor.execute(
             "SELECT id, title, author, isbn, published_date FROM books WHERE id = %s",
@@ -59,11 +58,11 @@ def get_book(book_id: BookId, db: Database, context: Context) -> ApiResponse:
         ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Book not found")
-    return success(context, Book.model_validate(row))
+    return api_response(request, Book.model_validate(row))
 
 
 @router.put("/{book_id}", response_model=ApiResponse[Book])
-def update_book(book_id: BookId, book: BookInput, db: Database, context: Context) -> ApiResponse:
+def update_book(book_id: BookId, book: BookInput, db: Database, request: Request) -> ApiResponse:
     with db.cursor(row_factory=dict_row) as cursor:
         row = cursor.execute(
             """
@@ -75,17 +74,17 @@ def update_book(book_id: BookId, book: BookInput, db: Database, context: Context
         ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Book not found")
-    return success(context, Book.model_validate(row))
+    return api_response(request, Book.model_validate(row))
 
 
 # Returns 200 with an envelope rather than 204, because a 204 response cannot
 # carry the correlation/invocation body.
 @router.delete("/{book_id}", response_model=ApiResponse[None])
-def delete_book(book_id: BookId, db: Database, context: Context) -> ApiResponse:
+def delete_book(book_id: BookId, db: Database, request: Request) -> ApiResponse:
     with db.cursor() as cursor:
         row = cursor.execute(
             "DELETE FROM books WHERE id = %s RETURNING id", (book_id,)
         ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Book not found")
-    return success(context)
+    return api_response(request)

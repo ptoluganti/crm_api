@@ -5,46 +5,28 @@ from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.exceptions import HTTPException
 
-from app.models.responses import failure
-from app.request_context import (
-    CORRELATION_ID_HEADER,
-    INVOCATION_ID_HEADER,
-    get_request_context,
-)
+from app.middleware import request_id_headers
+from app.models.responses import ErrorDetail, api_response
 
 logger = logging.getLogger(__name__)
 
 
-def error_response(
-    request: Request,
-    status_code: int,
-    message: str,
-    details=None,
-    headers: dict[str, str] | None = None,
-) -> JSONResponse:
-    context = get_request_context(request)
-    body = failure(context, message, details)
+def error_response(request: Request, status_code: int, message: str, details=None, headers=None) -> JSONResponse:
+    body = api_response(request, error=ErrorDetail(message=message, details=details))
+    # Unhandled (500) errors skip the middleware, so add the ID headers here too.
     return JSONResponse(
+        jsonable_encoder(body),
         status_code=status_code,
-        content=jsonable_encoder(body),
-        # Unhandled errors are rendered outside RequestContextMiddleware, so set
-        # the ID headers here as well.
-        headers={
-            **(headers or {}),
-            CORRELATION_ID_HEADER: context.correlation_id,
-            INVOCATION_ID_HEADER: context.invocation_id,
-        },
+        headers={**(headers or {}), **request_id_headers(request)},
     )
 
 
-async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
     if isinstance(exc.detail, str):
-        message, details = exc.detail, None
-    else:
-        message, details = HTTPStatus(exc.status_code).phrase, exc.detail
-    return error_response(request, exc.status_code, message, details, exc.headers)
+        return error_response(request, exc.status_code, exc.detail, headers=exc.headers)
+    return error_response(request, exc.status_code, HTTPStatus(exc.status_code).phrase, exc.detail, exc.headers)
 
 
 async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -57,6 +39,6 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 
 def register_exception_handlers(app: FastAPI) -> None:
-    app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+    app.add_exception_handler(HTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

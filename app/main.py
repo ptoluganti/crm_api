@@ -4,7 +4,7 @@ from fastapi import FastAPI
 
 from app.database import initialize_database
 from app.errors import register_exception_handlers
-from app.request_context import RequestContextMiddleware
+from app.middleware import add_request_ids
 from app.routers.books import router as books_router
 from app.routers.healthz import router as healthz_router
 
@@ -20,7 +20,7 @@ app = FastAPI(title="My FastAPI Application",
               version="1.0.1",
               lifespan=lifespan)
 
-app.add_middleware(RequestContextMiddleware)
+app.middleware("http")(add_request_ids)
 register_exception_handlers(app)
 
 app.include_router(healthz_router)

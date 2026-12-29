@@ -1,8 +1,7 @@
 from typing import Any, Generic, TypeVar
 
+from fastapi import Request
 from pydantic import BaseModel, Field
-
-from app.request_context import RequestContext
 
 T = TypeVar("T")
 
@@ -21,11 +20,12 @@ class ApiResponse(BaseModel, Generic[T]):
     error: ErrorDetail | None = Field(None, description="Error information; null on success")
 
 
-def success(context: RequestContext, data: Any = None) -> ApiResponse:
-    return ApiResponse(**context.model_dump(), data=data)
-
-
-def failure(context: RequestContext, message: str, details: Any = None, data: Any = None) -> ApiResponse:
+def api_response(request: Request, data: Any = None, error: ErrorDetail | None = None) -> ApiResponse:
     return ApiResponse(
-        **context.model_dump(), data=data, error=ErrorDetail(message=message, details=details)
+        correlation_id=request.state.correlation_id,
+        invocation_id=request.state.invocation_id,
+        endpoint=request.url.path,
+        method=request.method,
+        data=data,
+        error=error,
     )
