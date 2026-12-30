@@ -1,6 +1,10 @@
 docker compose up --build -d
 
+docker compose up db --build -d
+
 gunicorn --check-config --config gunicorn_conf.py app.main:app
 
 
 BASE_URL=http://localhost:8000 ./scripts/http_smoke_test.sh
+
+.venv/bin/python scripts/create_token.py pradeep writer
